@@ -14,14 +14,15 @@ O objetivo é juntar peças de valores iguais de forma a dobrar seu valor, até 
 ### Comandos:
 É um jogo de terminal, o jogador deve digitar uma letra e em seguida dar enter para confirmar.
 
-W: move as peças para cima.
-S: move as peças para baixo.
-A: move as peças para a direita.
-D: move as peças para a esquerda.
 
-Z: desfaz a ultima jogada.
+- W: move as peças para cima. 
+- S: move as peças para baixo.
+- A: move as peças para a direita.
+- D: move as peças para a esquerda.
 
-Q: sai do jogo.
+- Z: desfaz a ultima jogada.
+
+- Q: sai do jogo.
 
 ## Como compilar?
 
