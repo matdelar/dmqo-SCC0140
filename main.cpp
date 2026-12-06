@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <iostream>
 #include <thread>
+#include <semaphore>
 
 #define UP -4
 #define DOWN 4
@@ -22,25 +23,30 @@ int undo[16] = {
     0, 0, 0, 0};
 
 int score = 0;
+int undo_score = 0;
+
+binary_semaphore scoreSem(1); // semáforo inicializado em 1 (exclusão mútua)
 
 void undo_move()
 {
     for (int i = 0; i < 16; i++)
         tab[i] = undo[i];
+    score = undo_score; // restaura os pontos
 }
 
 void copy_board()
 {
     for (int i = 0; i < 16; i++)
         undo[i] = tab[i];
+    undo_score = score; // salva os pontos antes do movimento
 }
 
-bool move(int direction, int startIndex)
+bool moveLine(int direction, int startIndex)
 {
     int step = -direction; // sentido de leitura: da parede para o fundo
     int output[4] = {0, 0, 0, 0};
-    int n = 0;           // próxima posição livre em saida[]
-    bool merged = false; // saida[n-1] já é resultado de fusão?
+    int n = 0;           // próxima posição livre em output[]
+    bool merged = false; // output[n-1] já é resultado de fusão?
 
     for (int i = 0; i < 4; i++)
     {
@@ -51,7 +57,12 @@ bool move(int direction, int startIndex)
         if (n > 0 && output[n - 1] == v && !merged)
         {
             output[n - 1] *= 2; // funde com a peça anterior
+
+            // Região crítica protegida pelo semáforo
+            scoreSem.acquire();
             score += output[n - 1];
+            scoreSem.release();
+
             merged = true; // impede fusão em cadeia (2,2,4 -> 4,4 e não 8)
         }
         else
@@ -98,11 +109,34 @@ void drawTab()
     }
 }
 
-void addTile(){
-    int newTilePos = rand()%16;
+void addTile()
+{
+    int newTilePos = rand() % 16;
 
-    if(tab[newTilePos] == 0 ) 
+    if (tab[newTilePos] == 0)
         tab[newTilePos] = 2;
+}
+
+void moveAll(int direction)
+{
+    copy_board();
+
+    int starts[4];
+    if (direction == LEFT)       { starts[0] = 0;  starts[1] = 4;  starts[2] = 8;  starts[3] = 12; }
+    else if (direction == RIGHT) { starts[0] = 3;  starts[1] = 7;  starts[2] = 11; starts[3] = 15; }
+    else if (direction == UP)    { starts[0] = 0;  starts[1] = 1;  starts[2] = 2;  starts[3] = 3;  }
+    else                         { starts[0] = 12; starts[1] = 13; starts[2] = 14; starts[3] = 15; }
+
+    thread threads[4];
+    for (int i = 0; i < 4; i++)
+    {
+        threads[i] = thread(moveLine, direction, starts[i]);
+    }
+
+    for (int i = 0; i < 4; i++)
+    {
+        threads[i].join();
+    }
 }
 
 int main()
@@ -124,35 +158,19 @@ int main()
         switch (c)
         {
         case 'a':
-            copy_board();
-            move(LEFT, 0);
-            move(LEFT, 4);
-            move(LEFT, 8);
-            move(LEFT, 12);
+            moveAll(LEFT);
             break;
 
         case 'd':
-            copy_board();
-            move(RIGHT, 3);
-            move(RIGHT, 7);
-            move(RIGHT, 11);
-            move(RIGHT, 15);
+            moveAll(RIGHT);
             break;
 
         case 'w':
-            copy_board();
-            move(UP, 0);
-            move(UP, 1);
-            move(UP, 2);
-            move(UP, 3);
+            moveAll(UP);
             break;
 
         case 's':
-            copy_board();
-            move(DOWN, 12);
-            move(DOWN, 13);
-            move(DOWN, 14);
-            move(DOWN, 15);
+            moveAll(DOWN);
             break;
         case 'z':
             undo_move();
