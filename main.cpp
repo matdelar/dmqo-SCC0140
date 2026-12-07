@@ -2,6 +2,8 @@
 #include <iostream>
 #include <thread>
 #include <semaphore>
+#include <cstdlib>
+#include <ctime>
 
 #define UP -4
 #define DOWN 4
@@ -32,13 +34,6 @@ void undo_move()
     for (int i = 0; i < 16; i++)
         tab[i] = undo[i];
     score = undo_score; // restaura os pontos
-}
-
-void copy_board()
-{
-    for (int i = 0; i < 16; i++)
-        undo[i] = tab[i];
-    undo_score = score; // salva os pontos antes do movimento
 }
 
 bool moveLine(int direction, int startIndex)
@@ -111,15 +106,47 @@ void drawTab()
 
 void addTile()
 {
-    int newTilePos = rand() % 16;
+    // sorteia apenas entre as casas vazias, para sempre adicionar uma peça
+    int empty[16];
+    int count = 0;
+    for (int i = 0; i < 16; i++)
+        if (tab[i] == 0)
+            empty[count++] = i;
 
-    if (tab[newTilePos] == 0)
-        tab[newTilePos] = 2;
+    if (count > 0)
+        tab[empty[rand() % count]] = 2;
 }
 
-void moveAll(int direction)
+// Retorna true se ainda existe alguma jogada possível
+bool canMove()
 {
-    copy_board();
+    for (int i = 0; i < 16; i++)
+    {
+        if (tab[i] == 0)
+            return true;
+        if (i % 4 < 3 && tab[i] == tab[i + 1]) // vizinho à direita
+            return true;
+        if (i < 12 && tab[i] == tab[i + 4]) // vizinho abaixo
+            return true;
+    }
+    return false;
+}
+
+bool reached2048()
+{
+    for (int i = 0; i < 16; i++)
+        if (tab[i] >= 2048)
+            return true;
+    return false;
+}
+
+// Retorna true se o movimento alterou o tabuleiro
+bool moveAll(int direction)
+{
+    int before[16];
+    for (int i = 0; i < 16; i++)
+        before[i] = tab[i];
+    int beforeScore = score;
 
     int starts[4];
     if (direction == LEFT)       { starts[0] = 0;  starts[1] = 4;  starts[2] = 8;  starts[3] = 12; }
@@ -137,15 +164,36 @@ void moveAll(int direction)
     {
         threads[i].join();
     }
+
+    bool changed = false;
+    for (int i = 0; i < 16; i++)
+        if (tab[i] != before[i])
+            changed = true;
+
+    // só atualiza o "desfazer" se a jogada foi válida
+    if (changed)
+    {
+        for (int i = 0; i < 16; i++)
+            undo[i] = before[i];
+        undo_score = beforeScore;
+    }
+    return changed;
 }
 
 int main()
 {
+    srand(time(nullptr)); // partida diferente a cada execução
+
     addTile();
     addTile();
 
+    // estado inicial também serve de "desfazer" (evita tabuleiro vazio ao apertar z no início)
+    for (int i = 0; i < 16; i++)
+        undo[i] = tab[i];
+
     char c = ' ';
     bool running = true;
+    bool won = false;
 
     while (running)
     {
@@ -153,24 +201,39 @@ int main()
         drawTab();
         cout << "Last movement: " << c << " pontos: " << score << endl;
 
-        cin >> c;
+        if (!won && reached2048())
+        {
+            won = true;
+            cout << "Parabens! Voce chegou a 2048! Pode continuar jogando." << endl;
+        }
+
+        if (!canMove())
+        {
+            cout << "Fim de jogo! Nao ha mais movimentos. Pontuacao final: " << score << endl;
+            break;
+        }
+
+        if (!(cin >> c)) // fim da entrada (Ctrl+D): sai do jogo
+            break;
+
+        bool moved = false;
 
         switch (c)
         {
         case 'a':
-            moveAll(LEFT);
+            moved = moveAll(LEFT);
             break;
 
         case 'd':
-            moveAll(RIGHT);
+            moved = moveAll(RIGHT);
             break;
 
         case 'w':
-            moveAll(UP);
+            moved = moveAll(UP);
             break;
 
         case 's':
-            moveAll(DOWN);
+            moved = moveAll(DOWN);
             break;
         case 'z':
             undo_move();
@@ -183,7 +246,9 @@ int main()
             break;
         }
 
-        addTile();
+        // nova peça só aparece depois de um movimento que alterou o tabuleiro
+        if (moved)
+            addTile();
     }
 
     return 0;
