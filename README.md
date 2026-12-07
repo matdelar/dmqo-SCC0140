@@ -17,8 +17,8 @@ O objetivo é juntar peças de valores iguais de forma a dobrar seu valor, até 
 
 - W: move as peças para cima. 
 - S: move as peças para baixo.
-- A: move as peças para a direita.
-- D: move as peças para a esquerda.
+- A: move as peças para a esquerda.
+- D: move as peças para a direita.
 
 - Z: desfaz a ultima jogada.
 
